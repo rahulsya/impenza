@@ -32,6 +32,7 @@ src/
 │   ├── layout.tsx       # Root layout
 │   └── page.tsx         # Landing page
 ├── components/
+│   ├── common/          # Shared components across features (Header, Hero)
 │   ├── ui/              # Reusable generic components (Buttons, Inputs, Cards)
 │   └── feature/         # Feature-specific components (ExpenseForm, TransactionList)
 ├── lib/
