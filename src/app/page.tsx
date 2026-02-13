@@ -37,7 +37,9 @@ export default function Home() {
             Transaction history
           </div>
         </div>
-        <TransactionList />
+        <div className="overflow-y-auto h-[calc(100vh-490px)] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <TransactionList />
+        </div>
       </div>
     </div>
   );
