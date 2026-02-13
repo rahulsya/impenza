@@ -1,26 +1,38 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { CATEGORIES } from "@/constants/categories";
+import { addTransaction } from "@/services/transactionService";
+import { useAuth } from "@/context/AuthContext";
 
 interface AddExpenseFormProps {
     onClose: () => void;
 }
 
 export const AddExpenseForm = ({ onClose }: AddExpenseFormProps) => {
+    const { user } = useAuth();
     const [name, setName] = useState("");
     const [amount, setAmount] = useState("");
     const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]);
+    const [isLoading, setIsLoading] = useState(false);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        // TODO: Implement actual save logic here
-        console.log({
-            name,
-            amount: parseFloat(amount),
-            category: selectedCategory.name,
-            date: new Date().toISOString()
-        });
-        onClose();
+        if (!user || !amount || !name) return;
+
+        setIsLoading(true);
+        try {
+            await addTransaction(user.uid, {
+                name,
+                amount: parseFloat(amount),
+                category: selectedCategory.name,
+                date: new Date().toISOString()
+            });
+            onClose();
+        } catch (error) {
+            console.error("Error adding expense:", error);
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -107,7 +119,7 @@ export const AddExpenseForm = ({ onClose }: AddExpenseFormProps) => {
                                 value={amount}
                                 onChange={handleAmountChange}
                                 placeholder="0"
-                                className=" "
+                                className="w-full bg-slate-800 border border-slate-700 rounded-xl p-4 pl-12 text-white placeholder-slate-500 focus:ring-2 focus:ring-green-500 outline-none font-bold text-lg"
                                 required
                             />
                         </div>
@@ -116,9 +128,14 @@ export const AddExpenseForm = ({ onClose }: AddExpenseFormProps) => {
                     {/* Save Button */}
                     <button
                         type="submit"
-                        className="w-full bg-gradient-to-r from-[#008530] to-[#50C868] text-white font-bold py-4 rounded-xl mt-2 hover:shadow-lg hover:shadow-green-500/20 transition-all active:scale-[0.98]"
+                        disabled={isLoading}
+                        className="w-full bg-gradient-to-r from-[#008530] to-[#50C868] text-white font-bold py-4 rounded-xl mt-2 hover:shadow-lg hover:shadow-green-500/20 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center"
                     >
-                        Save Expense
+                        {isLoading ? (
+                            <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        ) : (
+                            "Save Expense"
+                        )}
                     </button>
                 </form>
             </div>

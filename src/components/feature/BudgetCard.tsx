@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Edit2, Loader2, Save } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getMonthlyBudget, saveMonthlyBudget } from "@/services/budgetService";
+import { subscribeToTransactions } from "@/services/transactionService";
 
 export const BudgetCard = () => {
   const { user } = useAuth();
@@ -11,6 +12,7 @@ export const BudgetCard = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
+  const [spentAmount, setSpentAmount] = useState(0);
 
   // Format month and year for display
   const monthName = currentDate.toLocaleString('default', { month: 'long' });
@@ -19,15 +21,15 @@ export const BudgetCard = () => {
   useEffect(() => {
     const fetchBudget = async () => {
       if (!user) return;
-      
+
       setLoading(true);
       try {
         const data = await getMonthlyBudget(
-          user.uid, 
-          currentDate.getMonth() + 1, 
+          user.uid,
+          currentDate.getMonth() + 1,
           currentDate.getFullYear()
         );
-        
+
         if (data) {
           setBudgetAmount(data.amount);
           setInputValue(data.amount.toString());
@@ -43,6 +45,24 @@ export const BudgetCard = () => {
     };
 
     fetchBudget();
+
+    // Subscribe to transactions for the current month to calculate spent amount
+    if (user) {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth() + 1;
+
+      const unsubscribe = subscribeToTransactions(
+        user.uid,
+        (transactions) => {
+          const totalSpent = transactions.reduce((sum, t) => sum + t.amount, 0);
+          setSpentAmount(totalSpent);
+        },
+        month,
+        year
+      );
+
+      return () => unsubscribe();
+    }
   }, [currentDate, user]);
 
   const handlePrevMonth = () => {
@@ -61,7 +81,7 @@ export const BudgetCard = () => {
 
   const handleSave = async () => {
     if (!user) return;
-    
+
     // Simple validation
     const amount = parseFloat(inputValue);
     if (isNaN(amount) || amount < 0) return;
@@ -74,7 +94,7 @@ export const BudgetCard = () => {
         currentDate.getFullYear(),
         amount
       );
-      
+
       if (success) {
         setBudgetAmount(amount);
         setIsEditing(false);
@@ -99,22 +119,22 @@ export const BudgetCard = () => {
     <div className="flex flex-col p-5 shadow-lg bg-[linear-gradient(135deg,#008530_0%,#50C868_100%)] rounded-3xl text-white relative overflow-hidden">
       {/* Background decoration */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
-      
+
       {/* Header with Month Navigation */}
       <div className="flex justify-between items-center mb-4 z-10">
-        <button 
+        <button
           onClick={handlePrevMonth}
           className="p-1 rounded-full hover:bg-white/10 transition-colors"
           aria-label="Previous month"
         >
           <ChevronLeft size={20} className="text-white/80" />
         </button>
-        
+
         <div className="text-sm font-medium text-green-50 tracking-wide">
           Budget {monthName} {year}
         </div>
-        
-        <button 
+
+        <button
           onClick={handleNextMonth}
           className="p-1 rounded-full hover:bg-white/10 transition-colors"
           aria-label="Next month"
@@ -144,7 +164,7 @@ export const BudgetCard = () => {
               placeholder="Enter amount"
               autoFocus
             />
-            <button 
+            <button
               onClick={handleSave}
               className="p-2 bg-white text-green-600 rounded-full hover:bg-green-50 transition-colors shadow-md"
             >
@@ -156,7 +176,7 @@ export const BudgetCard = () => {
             <div className="text-3xl font-bold tracking-tight">
               {budgetAmount !== null ? formatCurrency(budgetAmount) : "Set Budget"}
             </div>
-            <button 
+            <button
               onClick={() => {
                 setInputValue(budgetAmount ? budgetAmount.toString() : "");
                 setIsEditing(true);
@@ -175,19 +195,20 @@ export const BudgetCard = () => {
           <span className="text-xs text-green-100 uppercase tracking-wider font-semibold mb-1">
             Spent
           </span>
-          <span className="text-white font-medium text-lg">-</span>
+          <span className="text-white font-medium text-lg">
+            {formatCurrency(spentAmount)}
+          </span>
         </div>
-        
+
         <div className="w-px h-10 bg-white/20 mx-2"></div>
-        
-        <div className="flex flex-col flex-1">
+
+        <div className="flex flex-col flex-1 pl-4">
           <span className="text-xs text-green-100 uppercase tracking-wider font-semibold mb-1">
             Remaining
           </span>
           <span className="text-white font-medium text-lg">
-            {/* {budgetAmount !== null ? formatCurrency(budgetAmount - 500000) : "-"} */}
-            -
-          </span> 
+            {budgetAmount !== null ? formatCurrency(budgetAmount - spentAmount) : "-"}
+          </span>
         </div>
       </div>
     </div>
