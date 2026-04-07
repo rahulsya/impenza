@@ -1,9 +1,8 @@
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight, Edit2, Loader2, Save } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getMonthlyBudget, saveMonthlyBudget } from "@/services/budgetService";
-import { subscribeToTransactions } from "@/services/transactionService";
+import { subscribeToTransactions, Transaction } from "@/services/transactionService";
 
 export const BudgetCard = () => {
   const { user } = useAuth();
@@ -13,10 +12,27 @@ export const BudgetCard = () => {
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
   const [spentAmount, setSpentAmount] = useState(0);
+  const [todaySpentAmount, setTodaySpentAmount] = useState(0);
 
   // Format month and year for display
-  const monthName = currentDate.toLocaleString('default', { month: 'long' });
+  const monthName = currentDate.toLocaleString("default", { month: "long" });
   const year = currentDate.getFullYear();
+
+  const getTodayTotal = (data: Transaction[]): number => {
+    const now = new Date();
+
+    return data
+      .filter((item) => {
+        const itemDate = new Date(item.date);
+
+        return (
+          itemDate.getUTCFullYear() === now.getUTCFullYear() &&
+          itemDate.getUTCMonth() === now.getUTCMonth() &&
+          itemDate.getUTCDate() === now.getUTCDate()
+        );
+      })
+      .reduce((total, item) => total + item.amount, 0);
+  };
 
   useEffect(() => {
     const fetchBudget = async () => {
@@ -24,11 +40,7 @@ export const BudgetCard = () => {
 
       setLoading(true);
       try {
-        const data = await getMonthlyBudget(
-          user.uid,
-          currentDate.getMonth() + 1,
-          currentDate.getFullYear()
-        );
+        const data = await getMonthlyBudget(user.uid, currentDate.getMonth() + 1, currentDate.getFullYear());
 
         if (data) {
           setBudgetAmount(data.amount);
@@ -55,10 +67,13 @@ export const BudgetCard = () => {
         user.uid,
         (transactions) => {
           const totalSpent = transactions.reduce((sum, t) => sum + t.amount, 0);
+          const todayTotal = getTodayTotal(transactions);
+
+          setTodaySpentAmount(todayTotal);
           setSpentAmount(totalSpent);
         },
         month,
-        year
+        year,
       );
 
       return () => unsubscribe();
@@ -88,12 +103,7 @@ export const BudgetCard = () => {
 
     setLoading(true);
     try {
-      const success = await saveMonthlyBudget(
-        user.uid,
-        currentDate.getMonth() + 1,
-        currentDate.getFullYear(),
-        amount
-      );
+      const success = await saveMonthlyBudget(user.uid, currentDate.getMonth() + 1, currentDate.getFullYear(), amount);
 
       if (success) {
         setBudgetAmount(amount);
@@ -108,10 +118,10 @@ export const BudgetCard = () => {
 
   // Helper to format currency
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
     }).format(amount);
   };
 
@@ -156,7 +166,7 @@ export const BudgetCard = () => {
               value={inputValue}
               onChange={(e) => {
                 const value = e.target.value;
-                if (value === '' || /^\d+$/.test(value)) {
+                if (value === "" || /^\d+$/.test(value)) {
                   setInputValue(value);
                 }
               }}
@@ -192,20 +202,16 @@ export const BudgetCard = () => {
       {/* Stats Row */}
       <div className="flex items-center gap-2 pt-4 border-t border-white/10 z-10">
         <div className="flex flex-col flex-1">
-          <span className="text-xs text-green-100 uppercase tracking-wider font-semibold mb-1">
-            Spent
-          </span>
-          <span className="text-white font-medium text-lg">
-            {formatCurrency(spentAmount)}
-          </span>
+          <span className="text-xs text-green-100 uppercase tracking-wider font-semibold mb-1">Spent</span>
+          <span className="text-white font-medium text-lg">{formatCurrency(spentAmount)}</span>
+          <span className="text-[10px]">Today Spend</span>
+          <span className="text-xs">{formatCurrency(todaySpentAmount)}</span>
         </div>
 
         <div className="w-px h-10 bg-white/20 mx-2"></div>
 
         <div className="flex flex-col flex-1 pl-4">
-          <span className="text-xs text-green-100 uppercase tracking-wider font-semibold mb-1">
-            Remaining
-          </span>
+          <span className="text-xs text-green-100 uppercase tracking-wider font-semibold mb-1">Remaining</span>
           <span className="text-white font-medium text-lg">
             {budgetAmount !== null ? formatCurrency(budgetAmount - spentAmount) : "-"}
           </span>
@@ -214,4 +220,3 @@ export const BudgetCard = () => {
     </div>
   );
 };
-
